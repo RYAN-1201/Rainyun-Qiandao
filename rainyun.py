@@ -2582,6 +2582,177 @@ def click_cap_trigger(driver, wait_seconds, logger_adapter):
     return False
 
 
+CAP_INSPECT_JS = """
+    const host = arguments[0];
+    const root = host && host.shadowRoot;
+    if (!root) return {present: true, has_shadow: false};
+    const trigger = root.querySelector('.captcha-trigger');
+    const captcha = root.querySelector('.captcha');
+    const label = root.querySelector('.label.active');
+    return {
+        present: true,
+        has_shadow: true,
+        has_trigger: !!trigger,
+        disabled: trigger ? trigger.hasAttribute('disabled') : null,
+        state: captcha ? captcha.getAttribute('data-state') : null,
+        label: label ? (label.textContent || '').trim() : '',
+        token_present: !!host.token
+    };
+"""
+
+CAP_SOLVED_MARKERS = ("完成验证", "你是真人", "you're a human")
+CAP_FAILED_MARKERS = (
+    "重试", "失败", "超时", "无法", "retry", "wrong", "too long",
+    "unavailable", "blocked", "couldn't", "无连接", "出错",
+)
+CAP_SOLVING_MARKERS = ("正在验证", "验证中", "verifying", "still working")
+CAP_READY_MARKERS = ("点击验证", "确认你是真人", "verify you're human")
+
+
+def classify_cap_widget_state(info):
+    """把 Cap widget 的 DOM 状态归成 absent/solved/failed/solving/ready/pending/unknown。"""
+    if not info or not info.get("present"):
+        return "absent"
+    label = (info.get("label") or "").strip()
+    label_l = label.lower()
+    state = (info.get("state") or "").strip().lower()
+    if info.get("token_present") or state == "done":
+        return "solved"
+    if label_l in CAP_SOLVED_MARKERS or any(label_l.startswith(marker) for marker in CAP_SOLVED_MARKERS):
+        return "solved"
+    if state in ("error", "blocked") or any(marker in label_l for marker in CAP_FAILED_MARKERS):
+        return "failed"
+    if state in ("solving", "verifying", "redeeming", "fetching", "waiting", "progress"):
+        return "solving"
+    if any(marker in label_l for marker in CAP_SOLVING_MARKERS):
+        return "solving"
+    if info.get("disabled"):
+        return "pending"
+    if any(marker in label_l for marker in CAP_READY_MARKERS) or info.get("has_trigger"):
+        return "ready"
+    return "unknown"
+
+
+def inspect_cap_widgets(driver):
+    """读取页面上 Cap widget 的可见状态，不返回 token。"""
+    modules = import_selenium_modules()
+    By = modules['By']
+    results = []
+
+    def collect_from_current_context(in_iframe=False):
+        try:
+            widgets = driver.find_elements(By.CSS_SELECTOR, "cap-widget")
+        except Exception:
+            return
+        for widget in widgets:
+            try:
+                info = driver.execute_script(CAP_INSPECT_JS, widget) or {}
+            except Exception as exc:
+                info = {"present": True, "error": type(exc).__name__}
+            info["in_iframe"] = in_iframe
+            info["kind"] = classify_cap_widget_state(info)
+            results.append(info)
+
+    collect_from_current_context(False)
+    try:
+        iframe_count = len(driver.find_elements(By.TAG_NAME, "iframe"))
+        for idx in range(iframe_count):
+            driver.switch_to.default_content()
+            driver.switch_to.frame(idx)
+            collect_from_current_context(True)
+    except Exception:
+        pass
+    finally:
+        try:
+            driver.switch_to.default_content()
+        except Exception:
+            pass
+    return results
+
+
+def summarize_cap_widgets(infos):
+    if not infos:
+        return "absent"
+    kinds = [info.get("kind") or classify_cap_widget_state(info) for info in infos]
+    for preferred in ("solved", "failed", "solving", "ready", "pending", "unknown"):
+        if preferred in kinds:
+            labels = [info.get("label") or info.get("state") or preferred for info in infos]
+            return f"{preferred}:{','.join(str(x) for x in labels if x)}"
+    return "absent"
+
+
+def wait_for_cap_after_click(driver, logger_adapter, timeout_seconds=25, max_retries=3):
+    """点击 Cap 后等待求解；失败或点击未生效时重试，避免直接空等到 60 秒超时。"""
+    deadline = time.time() + timeout_seconds
+    retries = 0
+    last_click_at = time.time()
+    last_summary = "unknown"
+    saw_widget = False
+
+    while time.time() < deadline:
+        infos = inspect_cap_widgets(driver)
+        last_summary = summarize_cap_widgets(infos)
+        kinds = {info.get("kind") for info in infos}
+        if infos:
+            saw_widget = True
+        if "solved" in kinds:
+            logger_adapter.info(f"Cap 验证已完成（{escape_log_text(last_summary)}）")
+            return "solved"
+        if "failed" in kinds and retries < max_retries:
+            retries += 1
+            logger_adapter.warning(
+                f"Cap 验证失败，准备第 {retries} 次重点击（{escape_log_text(last_summary)}）"
+            )
+            if click_cap_trigger(driver, 5, logger_adapter):
+                last_click_at = time.time()
+            time.sleep(0.6)
+            continue
+        if "ready" in kinds and (time.time() - last_click_at) >= 4 and retries < max_retries:
+            retries += 1
+            logger_adapter.warning(
+                f"Cap 仍停留在待点击，准备第 {retries} 次重点击（{escape_log_text(last_summary)}）"
+            )
+            if click_cap_trigger(driver, 5, logger_adapter):
+                last_click_at = time.time()
+            time.sleep(0.6)
+            continue
+        if saw_widget and not infos:
+            logger_adapter.info("Cap 验证弹窗已关闭")
+            return "closed"
+        time.sleep(0.5)
+
+    logger_adapter.warning(f"等待 Cap 验证结果超时（{escape_log_text(last_summary)}）")
+    return "timeout"
+
+
+def retry_checkin_after_cap_failure(driver, logger_adapter):
+    """Cap 失败后雨云会重新开放奖励按钮；补点奖励并再次触发 Cap。"""
+    modules = import_selenium_modules()
+    By = modules['By']
+    try:
+        buttons = driver.find_elements(By.CSS_SELECTOR, "button.daily-check-in__reward")
+    except Exception:
+        return False
+    clickable = []
+    for btn in buttons:
+        try:
+            if btn.is_displayed() and btn.is_enabled():
+                clickable.append(btn)
+        except Exception:
+            continue
+    if not clickable:
+        return False
+    reward_choice = get_daily_reward_choice()
+    reward, _matched = pick_reward_button(driver, reward_choice, 5, logger_adapter)
+    if reward is None:
+        return False
+    logger_adapter.warning("Cap 验证未完成且奖励按钮仍可点，重新选择签到奖励")
+    reward.click()
+    click_cap_trigger(driver, 10, logger_adapter)
+    wait_for_cap_after_click(driver, logger_adapter)
+    return True
+
+
 def save_cookies(driver, account_id):
     """保存当前账号的 Cookie 到本地文件"""
     import json
@@ -3144,6 +3315,7 @@ def run_checkin(account_user=None, account_pwd=None, reuse_proxy=None, failed_pr
                 # 雨云 2026-12 起 Cap 改为点击触发模式：点完奖励后需点击页面里的
                 # Cap 验证按钮才开始 PoW；隐形自动模式找不到按钮，按原流程走
                 click_cap_trigger(driver, 10, logger_adapter)
+                wait_for_cap_after_click(driver, logger_adapter)
                 if wait_captcha_or_modal(driver, timeout) == "captcha":
                     logger_adapter.info("处理验证码")
                     solve_visible_captcha()
@@ -3206,11 +3378,26 @@ def run_checkin(account_user=None, account_pwd=None, reuse_proxy=None, failed_pr
                                 break
                         except Exception:
                             continue
+                    if is_new_ui:
+                        cap_infos = inspect_cap_widgets(driver)
+                        cap_kinds = {info.get("kind") for info in cap_infos}
+                        if "failed" in cap_kinds or "ready" in cap_kinds:
+                            logger_adapter.warning(
+                                f"轮询中发现 Cap 未完成（{escape_log_text(summarize_cap_widgets(cap_infos))}），尝试恢复"
+                            )
+                            click_cap_trigger(driver, 5, logger_adapter)
+                            wait_for_cap_after_click(driver, logger_adapter, timeout_seconds=15, max_retries=2)
+                        elif not cap_infos:
+                            retry_checkin_after_cap_failure(driver, logger_adapter)
                 logger_adapter.warning("等待签到完成中...")
             else:
                 if not captcha_done:
+                    cap_summary = summarize_cap_widgets(inspect_cap_widgets(driver)) if is_new_ui else "n/a"
                     # 既没处理验证码也没确认“已领取/已完成”，奖励必然未领取，抛错走重试
-                    raise TimeoutException("轮询 60 秒未确认签到完成（验证码未触发且未见已领取）")
+                    raise TimeoutException(
+                        "轮询 60 秒未确认签到完成（验证码未触发且未见已领取；"
+                        f"Cap 状态: {cap_summary}）"
+                    )
                 logger_adapter.warning("轮询等待签到完成超时（60秒），验证码已通过，继续后续流程")
         else:
             # 命中 已完成/已领取 才按已签到跳过；文案未识别说明前端变版、状态未知——

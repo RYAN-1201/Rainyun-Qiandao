@@ -71,5 +71,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: test-checkin-logs-${{ github.run_number }}
-          path: logs/
+          path: |
+            logs/
+            temp/screenshots/
           retention-days: 7
+          if-no-files-found: warn
