@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/images/logo.png" alt="Rainyun-Qiandao" width="96" height="96" />
+</p>
+
 <h1 align="center">Rainyun-Qiandao</h1>
 
 <p align="center">
