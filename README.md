@@ -1,34 +1,42 @@
-# Rainyun-Qiandao
+<p align="center">
+  <h1 align="center">Rainyun-Qiandao</h1>
+</p>
+<p align="center">
+  雨云每日自动签到工具，支持 Docker、GitHub Actions 和 Linux 主机部署。
+</p>
+<p align="center">
+  <img alt="GitHub stars" src="https://img.shields.io/github/stars/RYAN-1201/Rainyun-Qiandao?style=flat-square&logo=GitHub">
+  <img alt="GitHub language" src="https://img.shields.io/github/languages/top/RYAN-1201/Rainyun-Qiandao?style=flat-square">
+  <img alt="GitHub last commit" src="https://img.shields.io/github/last-commit/RYAN-1201/Rainyun-Qiandao?style=flat-square">
+</p>
 
-Rainyun-Qiandao 是雨云每日签到工具。本仓库地址为 [RYAN-1201/Rainyun-Qiandao](https://github.com/RYAN-1201/Rainyun-Qiandao)。
+> 本仓库由我们做二次运维。直接上游是 [LeapYa/Rainyun-Qiandao](https://github.com/LeapYa/Rainyun-Qiandao)，原始来源是 [SerendipityR-2022/Rainyun-Qiandao](https://github.com/SerendipityR-2022/Rainyun-Qiandao)。完整出处见文末致谢。
 
-本仓库的直接上游是 [LeapYa/Rainyun-Qiandao](https://github.com/LeapYa/Rainyun-Qiandao)，原始来源是 [SerendipityR-2022/Rainyun-Qiandao](https://github.com/SerendipityR-2022/Rainyun-Qiandao)。我们是二次运维的：在上游项目之上继续做运行维护，不把本仓库当作没有上游的原创项目。
+> 仅供个人学习与技术交流。请遵守雨云服务条款和当地法律法规，不要用于商业或违规用途。
 
-程序用 Selenium 打开雨云页面并完成签到，验证码由仓库内的 ICR 模块识别。支持多账号、Docker 定时运行、GitHub Actions，以及宝塔面板或普通 Linux 主机。
+## 功能特性
 
-## 功能
+- ✅ Docker 部署：使用仓库内的 `Dockerfile` 与 `docker-compose.yml`
+- ✅ GitHub Actions：按计划自动签到，无需自备服务器
+- ✅ 宝塔面板 / Linux：用 `script/run_bt.sh` 配合计划任务运行
+- ✅ 多账号：用户名和密码用 `|` 分隔，账号之间并发执行
+- ✅ 多通道通知：PushPlus、WXPusher、钉钉、邮件
+- ✅ 代理：可填写代理接口；直连失败时也会尝试自动获取可用代理
+- ✅ 截图：签到结果可截图并压缩后随通知发出
+- ✅ 奖励选择：每日奖励可选 500 积分或抽奖券
 
-- Docker 部署：仓库提供 `Dockerfile` 和 `docker-compose.yml`
-- GitHub Actions：可在 GitHub 上按计划自动签到
-- 宝塔面板 / Linux：可用 `script/run_bt.sh` 配合计划任务运行
-- 多账号：用户名和密码用 `|` 分隔，账号之间并发执行
-- 通知：PushPlus、WXPusher、钉钉、邮件
-- 代理：可填写代理接口；访问被拦截时也会尝试自动获取可用代理
-- 截图：签到结果可截图并压缩后随通知发出
-- 奖励选择：每日奖励可选 500 积分或抽奖券
+## 快速开始
 
-## 获取代码
+### 1. 拉取本仓库
 
 ```bash
 git clone --depth 1 https://github.com/RYAN-1201/Rainyun-Qiandao.git
 cd Rainyun-Qiandao
 ```
 
-问题和反馈请提到本仓库：[Issues](https://github.com/RYAN-1201/Rainyun-Qiandao/issues)。
+### 2. 填写配置
 
-## 配置环境变量
-
-把 `.env.example` 复制为 `.env`，再按注释填写。
+把 `.env.example` 复制为 `.env`，再按注释填写账号信息。
 
 Windows PowerShell:
 
@@ -42,7 +50,66 @@ Linux / macOS:
 cp .env.example .env
 ```
 
-多个账号、多个密码都用竖线 `|` 分隔，并且数量和顺序要一一对应。
+多个账号、多个密码都用竖线 `|` 分隔，数量和顺序需要一一对应。
+
+### 3. 选择一种运行方式
+
+**Docker 定时运行（推荐）**
+
+```bash
+sudo docker compose up -d rainyun-schedule
+sudo docker compose logs -f rainyun-schedule
+```
+
+停止：
+
+```bash
+sudo docker compose down
+```
+
+**Docker 单次运行**
+
+```bash
+sudo docker compose --profile once up rainyun-once
+```
+
+**GitHub Actions**
+
+在仓库 **Settings → Secrets and variables → Actions** 中至少添加 `RAINYUN_USERNAME` 和 `RAINYUN_PASSWORD`。需要通知时，再添加对应的通知 Secrets。可选 Secrets 还包括 `DAILY_REWARD` 和 `SCREENSHOT_MODE`。
+
+本仓库的「雨云每日签到」工作流默认在北京时间 `06:45` 运行一次，`12:00` 再兜底一次。当天已经签到成功时，后续运行会跳过。也可以在 Actions 页面手动触发。
+
+如果这是一份新的 Fork，需要先打开 **Actions** 页面并启用工作流，再手动运行一次。公开仓库如果连续 60 天没有提交，GitHub 会停用定时工作流。本仓库的签到工作流会在最后一次提交距今达到 45 天时写入保活提交。
+
+**宝塔面板或 Linux 主机**
+
+完整安装 Python 和 Chromium 大约需要 200MB 到 300MB 磁盘空间。
+
+1. 安装 Python 3.8 或更高版本。
+2. 有 root 权限时安装 Chromium：
+
+```bash
+chmod +x script/install_chromium.sh
+sudo ./script/install_chromium.sh
+```
+
+3. 创建虚拟环境并安装依赖：
+
+```bash
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+```
+
+4. 添加计划任务，把路径改成实际项目目录：
+
+```bash
+bash /www/wwwroot/Rainyun-Qiandao/script/run_bt.sh
+```
+
+`script/run_bt.sh` 会读取项目根目录的 `.env`，并以单次模式执行签到。
+
+## 配置说明
 
 ### 必填
 
@@ -89,77 +156,9 @@ cp .env.example .env
 | `SCREENSHOT_QUALITY` | 截图 JPEG 质量上限，范围 10-100 | `35` |
 | `TINYPNG_API_KEY` | [TinyPNG](https://tinypng.com/developers) Key；不填则本地压缩 | 空 |
 
-## Docker
+### 代理（可选）
 
-先完成 `.env` 配置。
-
-长期运行、每天定时签到：
-
-```bash
-sudo docker compose up -d rainyun-schedule
-sudo docker compose logs -f rainyun-schedule
-```
-
-停止：
-
-```bash
-sudo docker compose down
-```
-
-只跑一次，用来检查账号配置：
-
-```bash
-sudo docker compose --profile once up rainyun-once
-```
-
-定时容器默认按 `SCHEDULE_TIME` 执行，未设置时为每天 `08:00`。
-
-## GitHub Actions
-
-本仓库的「雨云每日签到」工作流会按计划运行：北京时间 `06:45` 一次，`12:00` 再兜底一次。当天已经签到成功时，后续运行会跳过。
-
-在仓库 **Settings → Secrets and variables → Actions** 中至少添加：
-
-- `RAINYUN_USERNAME`
-- `RAINYUN_PASSWORD`
-
-需要通知时，再添加对应的通知 Secrets。可选 Secrets 还包括 `DAILY_REWARD` 和 `SCREENSHOT_MODE`。
-
-如果这是一份新的 Fork，需要先打开 **Actions** 页面并启用工作流，再手动运行一次「雨云每日签到」。公开仓库如果连续 60 天没有提交，GitHub 会停用定时工作流。本仓库的签到工作流会在最后一次提交距今达到 45 天时写入保活提交。
-
-也可以在 Actions 页面手动触发该工作流。手动运行时可临时填写测试账号；留空则使用 Secrets。
-
-## 宝塔面板或 Linux 主机
-
-这条路径适合不能用 Docker 的环境。完整安装 Python 和 Chromium 大约需要 200MB 到 300MB 磁盘空间。
-
-1. 安装 Python 3.8 或更高版本。宝塔面板可在软件商店安装「Python管理器」。
-2. 有 root 权限时，安装 Chromium：
-
-```bash
-chmod +x script/install_chromium.sh
-sudo ./script/install_chromium.sh
-```
-
-3. 创建虚拟环境并安装依赖：
-
-```bash
-python3 -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
-```
-
-4. 在宝塔面板添加 Shell 计划任务，或写入 crontab。把路径改成实际项目目录：
-
-```bash
-bash /www/wwwroot/Rainyun-Qiandao/script/run_bt.sh
-```
-
-`script/run_bt.sh` 会读取项目根目录的 `.env`，并以单次模式执行签到，具体几点运行由计划任务决定。
-
-## 代理
-
-雨云可能拦截部分机房 IP，页面会表现为连接失败。程序会先探测 `app.rainyun.com` 是否可直连；直连可用时优先直连，不可用时再尝试获取代理。国内网络本地运行通常可以直接访问。
+雨云可能拦截部分机房 IP。程序会先探测 `app.rainyun.com` 是否可直连；直连可用时优先直连，不可用时再尝试获取代理。国内网络本地运行通常可以直接访问。
 
 如果要给每个账号单独指定代理，在 `.env` 中设置：
 
@@ -167,9 +166,9 @@ bash /www/wwwroot/Rainyun-Qiandao/script/run_bt.sh
 PROXY_API_URL=http://your-proxy-api.com/get?token=xxx
 ```
 
-接口可以返回纯文本 `ip:port`、带协议的 URL，或包含 `ip`/`port`/`proxy` 字段的 JSON。每个账号签到前会单独取一次代理并检查连通性；获取失败时改用本机网络继续签到。
+接口可以返回纯文本 `ip:port`、带协议的 URL，或包含 `ip` / `port` / `proxy` 字段的 JSON。每个账号签到前会单独取一次代理并检查连通性；获取失败时改用本机网络继续签到。
 
-## 账号安全
+### 账号安全
 
 - 账号和密码只放在环境变量或 GitHub Secrets 中，不要写进脚本。
 - 建议使用单独的签到账号。
@@ -182,7 +181,7 @@ PROXY_API_URL=http://your-proxy-api.com/get?token=xxx
 
 **提示账号或密码错误**
 
-先到 [雨云登录页](https://app.rainyun.com/auth/login) 手动登录确认。手动登录正常但脚本仍失败时，请到本仓库提交 [Issue](https://github.com/RYAN-1201/Rainyun-Qiandao/issues)。
+先到 [雨云登录页](https://app.rainyun.com/auth/login) 手动登录确认。手动登录正常但脚本仍失败时，请核对本仓库中的账号配置和运行日志。本仓库目前未开放 Issues。
 
 **提示未配置雨云账号密码**
 
@@ -192,18 +191,26 @@ PROXY_API_URL=http://your-proxy-api.com/get?token=xxx
 
 页面加载较慢时可能出现 `NoSuchElementException` 或 `TimeoutException`。可以增大 `TIMEOUT`，或换到网络更稳定的环境再试。
 
+**签到停在验证步骤**
+
+当前雨云签到会走 Cap 验证。程序默认使用干净浏览器模式，并在无桌面环境中配合虚拟显示运行。如果本机缺少显示环境，先确认 Docker、Actions 或 `xvfb-run` 是否按上面的方式启动。
+
 ## 致谢
 
-原始项目：[SerendipityR-2022/Rainyun-Qiandao](https://github.com/SerendipityR-2022/Rainyun-Qiandao)。感谢原作者开源。
+### 项目演进
 
-直接上游：[LeapYa/Rainyun-Qiandao](https://github.com/LeapYa/Rainyun-Qiandao)。感谢 LeapYa 在上游仓库中的维护与文档。
+| 阶段 | 作者 | 仓库 | 说明 |
+| --- | --- | --- | --- |
+| 原版 | SerendipityR-2022 | [Rainyun-Qiandao](https://github.com/SerendipityR-2022/Rainyun-Qiandao) | 原始雨云签到实现 |
+| 直接上游 | LeapYa | [Rainyun-Qiandao](https://github.com/LeapYa/Rainyun-Qiandao) | Docker、Actions 与后续功能维护 |
+| 二次运维 | 本仓库维护者 | [Rainyun-Qiandao](https://github.com/RYAN-1201/Rainyun-Qiandao) | 我们在上游之上做二次运维 |
 
-验证码识别模块（ICR）的思路源自 [RainyunCheckIn@FalseHappiness](https://github.com/FalseHappiness/RainyunCheckIn)，在此一并感谢。
+验证码识别相关思路源自 [RainyunCheckIn@FalseHappiness](https://github.com/FalseHappiness/RainyunCheckIn)，在此一并感谢。
 
 代理来源的选取参考了 [freeproxy](https://github.com/CharlesPikachu/freeproxy)，感谢原作者开源。
 
-本仓库由我们做二次运维。分发或继续修改时，请保留上述出处和致谢。
+分发或继续修改时，请保留上述出处和致谢。
 
 ## 免责声明
 
-本项目仅供技术交流与学习参考，请遵守相关法律法规，不要用于商业或非法用途。请不要把本项目分享到雨云官方相关讨论社区或群组。
+本项目仅供技术交流与学习参考，请遵守相关法律法规，不要用于商业或非法用途。请不要把本项目分享到雨云官方相关讨论社区或群组。使用本工具产生的后果由使用者自行承担。
