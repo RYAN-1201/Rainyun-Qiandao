@@ -1,4 +1,6 @@
-# Rainyun-Qiandao-v3.1 (Selenium)
+# Rainyun-Qiandao
+
+本仓库由我们自己运维、自己维护。项目名称为 **Rainyun-Qiandao**，仓库地址为 [RYAN-1201/Rainyun-Qiandao](https://github.com/RYAN-1201/Rainyun-Qiandao)。
 
 **🐳 容器化部署，内置定时任务**
 
@@ -12,7 +14,7 @@
 
 经不严谨测试，目前的方案验证码识别率高达**~~48.3%~~ 99%**~~，不过多次重试最终也能通过验证，那么目的达成~~！
 
-**本分支特色功能：**
+**本项目功能：**
 
 1. ✅ Docker 一键部署 —— 提供 `Dockerfile` 与 `docker-compose`，开箱即用，无需配置环境
 2. ✅ GitHub Actions —— 支持利用 GitHub Actions 免费资源进行每日自动签到，无需服务器
@@ -35,7 +37,7 @@
 ### 1.拉取项目
 
 ```bash
-git clone --depth 1 https://github.com/LeapYa/Rainyun-Qiandao.git
+git clone --depth 1 https://github.com/RYAN-1201/Rainyun-Qiandao.git
 cd Rainyun-Qiandao
 ```
 
@@ -360,7 +362,7 @@ http://192.168.1.1:8080
 
 ### Q: 提示"账号或密码错误"但我的密码没问题？
 
-请先到 [雨云登录页](https://app.rainyun.com/auth/login) 手动登录确认账号密码是否正确。如果手动登录正常但签到仍报错，请提 [Issue](https://github.com/LeapYa/Rainyun-Qiandao/issues)。
+请先到 [雨云登录页](https://app.rainyun.com/auth/login) 手动登录确认账号密码是否正确。如果手动登录正常但签到仍报错，请提 [Issue](https://github.com/RYAN-1201/Rainyun-Qiandao/issues)。
 
 ### Q: 日志显示"代理过慢"但实际上是密码错误？
 
@@ -395,6 +397,8 @@ v3.1 起不需要。仓库内置「同步上游仓库」workflow，每天北京�
 ## 致谢
 
 本项目基于 [Rainyun-Qiandao](https://github.com/SerendipityR-2022/Rainyun-Qiandao) 开发，感谢原作者的开源贡献。
+
+本仓库 fork 自 [LeapYa/Rainyun-Qiandao](https://github.com/LeapYa/Rainyun-Qiandao)，感谢 LeapYa 的开源与文档。本仓库由我们自己运维。
 
 验证码识别模块（ICR）移植自上游仓库，其思路源自 [RainyunCheckIn@FalseHappiness](https://github.com/FalseHappiness/RainyunCheckIn)，在此一并感谢。
 
